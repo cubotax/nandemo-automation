@@ -4,7 +4,7 @@
   <title>YouTube Channel URL Getter</title>
   <style>
     body {
-      width: 300px;
+      width: 400px;
       padding: 10px;
     }
     h1 {
@@ -14,12 +14,23 @@
       width: 100%;
       margin-bottom: 10px;
     }
+    #video-urls {
+      width: 100%;
+      height: 200px;
+      margin-top: 10px;
+    }
   </style>
 </head>
 <body>
   <h1>YouTube Channel URL</h1>
   <input type="text" id="channel-url" readonly>
   <button id="copy-button">Copy</button>
+
+  <hr>
+
+  <button id="get-all-videos-button">Get All Video URLs</button>
+  <textarea id="video-urls" readonly></textarea>
+
   <script src="popup.js"></script>
 </body>
 </html>
