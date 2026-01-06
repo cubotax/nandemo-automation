@@ -1,0 +1,13 @@
+name: 不快メモ
+description: 面倒・不満・違和感をそのまま書く
+title: "[不快] "
+labels: ["jules"]
+body:
+  - type: textarea
+    id: memo
+    attributes:
+      label: 不快メモ
+      description: そのまま書いてOK（雑でOK）
+      placeholder: 例）YouTubeのお気に入りチャンネルURLを毎回手で取るのが面倒…
+    validations:
+      required: true
