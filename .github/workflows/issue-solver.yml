@@ -1,0 +1,96 @@
+name: Issue Solver (Jules)
+
+on:
+  issues:
+    types: [opened]
+  workflow_dispatch:
+    inputs:
+      issue_number:
+        description: '対象のIssue番号'
+        required: true
+        type: string
+
+jobs:
+  solve:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # workflow_dispatch のときだけ Issue を取得（gh + jq を使用）
+      - name: Get Issue Info (for workflow_dispatch)
+        if: github.event_name == 'workflow_dispatch'
+        id: issue_info
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ISSUE_JSON=$(gh issue view ${{ inputs.issue_number }} --json title,body,number)
+          echo "title=$(echo "$ISSUE_JSON" | jq -r '.title')" >> "$GITHUB_OUTPUT"
+          echo "number=$(echo "$ISSUE_JSON" | jq -r '.number')" >> "$GITHUB_OUTPUT"
+          # bodyは改行を含むのでファイルとして保存
+          mkdir -p .github
+          echo "$ISSUE_JSON" | jq -r '.body' > .github/issue_body.txt
+
+      - name: Invoke Jules for Issue Solving
+        id: jules
+        # Jules Action の実体は "google-labs-code/jules-invoke@v1"
+        uses: google-labs-code/jules-invoke@v1
+        with:
+          jules_api_key: ${{ secrets.JULES_API_KEY }}
+          # 必要なら main 以外に変更
+          starting_branch: main
+
+          prompt: |
+            あなたは優秀なソフトウェアエンジニアです。以下のIssueを読み、解決策を提案・実装してください。
+
+            ## Issueタイトル
+            ${{ github.event_name == 'workflow_dispatch' && steps.issue_info.outputs.title || github.event.issue.title }}
+
+            ## Issue本文
+            ${{ github.event_name == 'workflow_dispatch' && 'Issue本文は .github/issue_body.txt を読んでください' || github.event.issue.body }}
+
+            ## Issue番号
+            ${{ github.event_name == 'workflow_dispatch' && inputs.issue_number || github.event.issue.number }}
+
+            ## 🚨 最重要ルール：実装タイプの分類（最初に必ず実行）
+            Issueを読んだ後、最初に以下の分類を行い、どのカテゴリに該当するか判断してください：
+
+            ### カテゴリA: AIのAPI呼び出しが必要なタスク（実装禁止）
+            - テキスト生成、要約、翻訳、校正などの自然言語処理タスク
+            - 画像生成、画像認識、音声処理
+            - チャットボット、対話システム
+            - 感情分析、分類、推論が必要なタスク
+            - OpenAI/Anthropic/Google などのAI API呼び出しが必要なもの
+            → このカテゴリの場合: `.claude/skills/` にプロンプト(.md)のみ作成してPR。スクリプトやコードは書かない。
+
+            ### カテゴリB: 自己完結型のタスク（実装OK）
+            - ファイル操作、データ変換、フォーマット変換
+            - 静的Webサイト（HTML/CSS/JS）
+            - シェルスクリプト、自動化スクリプト
+            - GitHub Actions ワークフロー
+            - 計算、集計、データ処理（AIなしで可能なもの）
+
+            ### カテゴリC: 情報不足（質問が必要）
+            → Issueにコメントで質問（チェックボックス形式）を投稿して終了（PRは作らない）
+
+            ## 実行手順（要約）
+            1) 分析して A/B/C を判定
+            2) A: プロンプト.mdのみでPR
+            3) B: 実装してPR
+            4) C: チェックボックス質問をIssueにコメントして終了
+            5) PRを作る場合:
+               - ブランチ名: solve/issue-{Issue番号}
+               - PRタイトル: [Solve #{Issue番号}] {要約}
+               - PR本文冒頭に `Closes #{Issue番号}`
+            6) PR作成時はIssueにもリンク付きでコメント
+
+            注意:
+            - カテゴリAに該当する場合はコード実装禁止
+            - 日本語でコメント・説明
